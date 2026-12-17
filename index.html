@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gece Vardiyası</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f6;--card:#fff;--ink:#152630;--me:#0d6e7a;--line:#cbd9e0}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1b22;--card:#1a2a33;--ink:#e6eff3;--me:#14808d;--line:#2b404b}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{height:100dvh;max-width:720px;margin:0 auto;display:flex;flex-direction:column;padding:12px;gap:8px}
+#giris{max-width:360px;justify-content:center}
+input,button{font:inherit;padding:10px 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+button{background:var(--me);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.ikinci{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.sira{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sira b,#metin{flex:1}
+#akis{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.m{align-self:flex-start;max-width:85%;background:var(--card);padding:8px 13px;border-radius:16px;overflow-wrap:anywhere}
+.m.ben{align-self:flex-end;background:var(--me);color:#fff}
+.m small{display:block;font-size:12px;opacity:.75}
+#hata,#bilgi{font-size:14px;min-height:1em}
+</style>
+</head>
+<body>
+<main id="giris">
+  <h1>Gece Vardiyası</h1>
+  <input id="mail" type="email" placeholder="E-posta" autocomplete="email">
+  <input id="kad" placeholder="Kullanıcı adı (sadece kayıt olurken)" maxlength="20">
+  <input id="sifre" type="password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password">
+  <button id="girisBtn">Giriş yap</button>
+  <button id="kayitBtn" class="ikinci">Kayıt ol</button>
+  <button id="unuttumBtn" class="ikinci">Şifremi unuttum</button>
+  <input id="nick" placeholder="Misafir takma adı" maxlength="20">
+  <button id="misafirBtn" class="ikinci">Misafir olarak gir</button>
+  <div id="hata" role="alert"></div>
+</main>
+<main id="oda" hidden>
+  <div class="sira"><b id="ben"></b><button id="sesBtn">Sesli sohbete katıl</button><button id="susturBtn" class="ikinci" hidden>Sustur</button><button id="cikBtn" class="ikinci">Çıkış</button></div>
+  <div id="bilgi" aria-live="polite"></div>
+  <div id="akis"></div>
+  <form id="f" class="sira"><input id="metin" maxlength="500" placeholder="Mesaj yaz" autocomplete="off"><button>Gönder</button></form>
+  <div id="sesler" hidden></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// Firebase ayarları
+const AYAR = {
+  apiKey: "AIzaSyCzHRfwLi8y9y6JygZU4SY0ZRsrnKKJT5M",
+  authDomain: "cizirti.firebaseapp.com",
+  projectId: "cizirti",
+  appId: "1:844475309914:web:293eab62b1a6cccc01dd63"
+};
+
+const $=id=>document.getElementById(id);
+firebase.initializeApp(AYAR);
+const auth=firebase.auth(), db=firebase.firestore();
+let ad='', abonelik=null, takma='';
+
+// Giriş
+const mail=()=>$('mail').value.trim();
+const HATALAR={nick:'Takma ad 2-20 karakter olmalı: harf, rakam, boşluk veya _',ad:'Kullanıcı adı 3-20 karakter olmalı: harf (Türkçe karakter yok), rakam veya _','auth/email-already-in-use':'Bu e-posta zaten kayıtlı.','auth/invalid-email':'Geçerli bir e-posta yaz.','auth/missing-email':'E-postanı yaz.','alinmis':'Bu kullanıcı adı alınmış.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/invalid-credential':'E-posta veya şifre yanlış.'};
+async function dene(is){
+  $('hata').textContent='';
+  try{await is()}catch(e){$('hata').textContent=HATALAR[e.code]||'Olmadı: '+e.code}
+}
+$('girisBtn').onclick=()=>dene(()=>auth.signInWithEmailAndPassword(mail(),$('sifre').value));
+$('kayitBtn').onclick=()=>dene(async()=>{
+  const k=$('kad').value.trim().toLowerCase();
+  if(!/^[a-z0-9_]{3,20}$/.test(k)) throw {code:'ad'};
+  const {user}=await auth.createUserWithEmailAndPassword(mail(),$('sifre').value);
+  const paket=db.batch();
+  paket.set(db.doc('usernames/'+k),{uid:user.uid});
+  paket.set(db.doc('users/'+user.uid),{name:k});
+  try{await paket.commit()}
+  catch(e){await user.delete();throw {code:e.code==='permission-denied'?'alinmis':e.code}}
+});
+$('unuttumBtn').onclick=()=>dene(async()=>{
+  if(!mail()) throw {code:'auth/missing-email'};
+  await auth.sendPasswordResetEmail(mail());
+  $('hata').textContent='Kayıtlıysa sıfırlama bağlantısı e-postana gönderildi.';
+});
+$('misafirBtn').onclick=()=>dene(async()=>{
+  const n=$('nick').value.trim();
+  if(!/^[A-Za-z0-9_çğıöşüÇĞİÖŞÜ ]{2,20}$/.test(n)) throw {code:'nick'};
+  takma=n;try{localStorage.setItem('nick',n)}catch(e){}
+  await auth.signInAnonymously();
+});
+$('cikBtn').onclick=async()=>{await sestenCik();auth.signOut()};
+
+auth.onAuthStateChanged(u=>{
+  $('giris').hidden=!!u;$('oda').hidden=!u;
+  if(abonelik){abonelik();abonelik=null}
+  $('akis').textContent='';$('sifre').value='';
+  if(!u)return;
+  ad='';$('ben').textContent='';
+  if(u.isAnonymous){let n=takma;try{n=n||localStorage.getItem('nick')}catch(e){}
+    ad=(n||'konuk')+' (misafir)';$('ben').textContent=ad}
+  else{
+    const birak=db.doc('users/'+u.uid).onSnapshot(d=>{
+      if(d.exists&&auth.currentUser===u){ad=d.data().name;$('ben').textContent=ad;birak()}
+    });
+  }
+  abonelik=db.collection('messages').orderBy('t','desc').limit(100).onSnapshot(s=>{
+    const a=$('akis');a.textContent='';
+    s.docs.slice().reverse().forEach(d=>{
+      const m=d.data(),k=document.createElement('div'),b=document.createElement('small');
+      k.className='m'+(m.uid===u.uid?' ben':'');
+      b.textContent=m.name;k.append(b,m.text);a.append(k);
+    });
+    a.scrollTop=a.scrollHeight;
+  },e=>$('bilgi').textContent='Mesajlar alınamadı: '+e.code);
+});
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const text=$('metin').value.trim();if(!text||!ad)return;
+  $('metin').value='';
+  try{await db.collection('messages').add({uid:auth.currentUser.uid,name:ad,text,t:firebase.firestore.FieldValue.serverTimestamp()})}
+  catch(e){$('bilgi').textContent='Gönderilemedi: '+e.code;$('metin').value=text}
+};
+
+// Sesli sohbet (WebRTC, herkes herkese bağlanır)
+let ses=null; // {id, mikrofon, baglar, iptal, nabiz}
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+
+function bag(s,id,uid){
+  if(s.baglar[id])s.baglar[id].pc.close();
+  const pc=new RTCPeerConnection(ICE), oynat=new Audio();
+  oynat.autoplay=true;$('sesler').append(oynat);
+  s.mikrofon.getTracks().forEach(t=>pc.addTrack(t,s.mikrofon));
+  pc.ontrack=e=>{oynat.srcObject=e.streams[0];oynat.play().catch(()=>{})};
+  return s.baglar[id]={pc,oynat,uid};
+}
+function kopar(s,id){const b=s.baglar[id];if(b){b.pc.close();b.oynat.remove();delete s.baglar[id]}}
+const adaylar=pc=>new Promise(bitti=>{
+  if(pc.iceGatheringState==='complete')return bitti();
+  pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState==='complete'&&bitti());
+  setTimeout(bitti,3000);
+});
+async function yolla(s,id,uid,pc){
+  await adaylar(pc);
+  if(ses!==s)return;
+  await db.collection('signals').add({to:id,toUid:uid,from:s.id,fromUid:auth.currentUser.uid,type:pc.localDescription.type,sdp:pc.localDescription.sdp});
+}
+
+async function sestenKatil(){
+  let mikrofon;
+  try{mikrofon=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch(e){$('bilgi').textContent='Mikrofona erişilemedi. Tarayıcı iznini kontrol et.';return}
+  const s=ses={id:db.collection('voice').doc().id,mikrofon,baglar:{},iptal:[]};
+  const uid=auth.currentUser.uid, oda=db.collection('voice'), damga=()=>firebase.firestore.FieldValue.serverTimestamp();
+  $('sesBtn').textContent='Sesten ayrıl';$('susturBtn').hidden=false;$('susturBtn').textContent='Sustur';
+  const canli=d=>!d.data().ts||Date.now()-d.data().ts.toMillis()<70000;
+
+  s.iptal.push(db.collection('signals').where('toUid','==',uid).where('to','==',s.id).onSnapshot(q=>{
+    q.docChanges().filter(c=>c.type==='added').forEach(async c=>{
+      const m=c.doc.data();c.doc.ref.delete();
+      if(m.type==='offer'){
+        const {pc}=bag(s,m.from,m.fromUid);
+        await pc.setRemoteDescription({type:'offer',sdp:m.sdp});
+        await pc.setLocalDescription(await pc.createAnswer());
+        await yolla(s,m.from,m.fromUid,pc);
+      }else if(s.baglar[m.from]){
+        await s.baglar[m.from].pc.setRemoteDescription({type:'answer',sdp:m.sdp});
+      }
+    });
+  }));
+
+  // Odadakilere yeni gelen teklif gönderir
+  const mevcut=(await oda.get()).docs.filter(canli);
+  await oda.doc(s.id).set({uid,name:ad,ts:damga()});
+  if(ses!==s)return oda.doc(s.id).delete();
+  for(const d of mevcut){
+    const {pc}=bag(s,d.id,d.data().uid);
+    await pc.setLocalDescription(await pc.createOffer());
+    await yolla(s,d.id,d.data().uid,pc);
+  }
+  s.iptal.push(oda.onSnapshot(q=>{
+    $('bilgi').textContent='Seste: '+q.docs.filter(canli).map(d=>d.data().name).join(', ');
+    q.docChanges().forEach(c=>{if(c.type==='removed')kopar(s,c.doc.id)});
+  }));
+  s.nabiz=setInterval(()=>oda.doc(s.id).update({ts:damga()}),25000);
+}
+
+async function sestenCik(){
+  const s=ses;if(!s)return;ses=null;
+  clearInterval(s.nabiz);s.iptal.forEach(f=>f());
+  Object.keys(s.baglar).forEach(id=>kopar(s,id));
+  s.mikrofon.getTracks().forEach(t=>t.stop());
+  $('sesBtn').textContent='Sesli sohbete katıl';$('susturBtn').hidden=true;$('bilgi').textContent='';
+  await db.collection('voice').doc(s.id).delete().catch(()=>{});
+}
+$('sesBtn').onclick=async()=>{
+  if(!ad)return;
+  $('sesBtn').disabled=true;
+  try{await(ses?sestenCik():sestenKatil())}
+  catch(e){await sestenCik();$('bilgi').textContent='Sese bağlanılamadı: '+(e.code||e.message)}
+  $('sesBtn').disabled=false;
+};
+$('susturBtn').onclick=()=>{
+  const t=ses.mikrofon.getAudioTracks()[0];t.enabled=!t.enabled;
+  $('susturBtn').textContent=t.enabled?'Sustur':'Sesi aç';
+};
+addEventListener('pagehide',()=>{sestenCik()});
+</script>
+</body>
+</html>
