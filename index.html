@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sohbet Odası</title>
+<title>Gece Vardiyası</title>
 <style>
 :root{color-scheme:light dark;--bg:#eef3f6;--card:#fff;--ink:#152630;--me:#0d6e7a;--line:#cbd9e0}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1b22;--card:#1a2a33;--ink:#e6eff3;--me:#14808d;--line:#2b404b}}
@@ -27,11 +27,14 @@ button.ikinci{background:var(--card);color:var(--ink);border:1px solid var(--lin
 </head>
 <body>
 <main id="giris">
-  <h1>Sohbet Odası</h1>
-  <input id="kad" placeholder="Kullanıcı adı" autocomplete="username" maxlength="20">
+  <h1>Gece Vardiyası</h1>
+  <input id="mail" type="email" placeholder="E-posta" autocomplete="email">
+  <input id="kad" placeholder="Kullanıcı adı (sadece kayıt olurken)" maxlength="20">
   <input id="sifre" type="password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password">
   <button id="girisBtn">Giriş yap</button>
   <button id="kayitBtn" class="ikinci">Kayıt ol</button>
+  <button id="unuttumBtn" class="ikinci">Şifremi unuttum</button>
+  <input id="nick" placeholder="Misafir takma adı" maxlength="20">
   <button id="misafirBtn" class="ikinci">Misafir olarak gir</button>
   <div id="hata" role="alert"></div>
 </main>
@@ -47,33 +50,48 @@ button.ikinci{background:var(--card);color:var(--ink);border:1px solid var(--lin
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-// 1) BURAYA kendi Firebase ayarlarını yapıştır
+// Firebase ayarları
 const AYAR = {
-  apiKey: "BURAYA",
-  authDomain: "BURAYA",
-  projectId: "BURAYA",
-  appId: "BURAYA"
+  apiKey: "AIzaSyCzHRfwLi8y9y6JygZU4SY0ZRsrnKKJT5M",
+  authDomain: "cizirti.firebaseapp.com",
+  projectId: "cizirti",
+  appId: "1:844475309914:web:293eab62b1a6cccc01dd63"
 };
 
 const $=id=>document.getElementById(id);
 firebase.initializeApp(AYAR);
 const auth=firebase.auth(), db=firebase.firestore();
-let ad='', abonelik=null;
+let ad='', abonelik=null, takma='';
 
 // Giriş
-const eposta=()=>{
-  const k=$('kad').value.trim().toLowerCase();
-  if(!/^[a-z0-9_]{3,20}$/.test(k)) throw {code:'ad'};
-  return k+'@sohbet.example';
-};
-const HATALAR={ad:'Kullanıcı adı 3-20 karakter olmalı: harf (Türkçe karakter yok), rakam veya _','auth/email-already-in-use':'Bu kullanıcı adı alınmış.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/invalid-credential':'Kullanıcı adı veya şifre yanlış.'};
+const mail=()=>$('mail').value.trim();
+const HATALAR={nick:'Takma ad 2-20 karakter olmalı: harf, rakam, boşluk veya _',ad:'Kullanıcı adı 3-20 karakter olmalı: harf (Türkçe karakter yok), rakam veya _','auth/email-already-in-use':'Bu e-posta zaten kayıtlı.','auth/invalid-email':'Geçerli bir e-posta yaz.','auth/missing-email':'E-postanı yaz.','alinmis':'Bu kullanıcı adı alınmış.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/invalid-credential':'E-posta veya şifre yanlış.'};
 async function dene(is){
   $('hata').textContent='';
   try{await is()}catch(e){$('hata').textContent=HATALAR[e.code]||'Olmadı: '+e.code}
 }
-$('girisBtn').onclick=()=>dene(()=>auth.signInWithEmailAndPassword(eposta(),$('sifre').value));
-$('kayitBtn').onclick=()=>dene(()=>auth.createUserWithEmailAndPassword(eposta(),$('sifre').value));
-$('misafirBtn').onclick=()=>dene(()=>auth.signInAnonymously());
+$('girisBtn').onclick=()=>dene(()=>auth.signInWithEmailAndPassword(mail(),$('sifre').value));
+$('kayitBtn').onclick=()=>dene(async()=>{
+  const k=$('kad').value.trim().toLowerCase();
+  if(!/^[a-z0-9_]{3,20}$/.test(k)) throw {code:'ad'};
+  const {user}=await auth.createUserWithEmailAndPassword(mail(),$('sifre').value);
+  const paket=db.batch();
+  paket.set(db.doc('usernames/'+k),{uid:user.uid});
+  paket.set(db.doc('users/'+user.uid),{name:k});
+  try{await paket.commit()}
+  catch(e){await user.delete();throw {code:e.code==='permission-denied'?'alinmis':e.code}}
+});
+$('unuttumBtn').onclick=()=>dene(async()=>{
+  if(!mail()) throw {code:'auth/missing-email'};
+  await auth.sendPasswordResetEmail(mail());
+  $('hata').textContent='Kayıtlıysa sıfırlama bağlantısı e-postana gönderildi.';
+});
+$('misafirBtn').onclick=()=>dene(async()=>{
+  const n=$('nick').value.trim();
+  if(!/^[A-Za-z0-9_çğıöşüÇĞİÖŞÜ ]{2,20}$/.test(n)) throw {code:'nick'};
+  takma=n;try{localStorage.setItem('nick',n)}catch(e){}
+  await auth.signInAnonymously();
+});
 $('cikBtn').onclick=async()=>{await sestenCik();auth.signOut()};
 
 auth.onAuthStateChanged(u=>{
@@ -81,8 +99,14 @@ auth.onAuthStateChanged(u=>{
   if(abonelik){abonelik();abonelik=null}
   $('akis').textContent='';$('sifre').value='';
   if(!u)return;
-  ad=u.isAnonymous?'misafir-'+u.uid.slice(0,4):u.email.split('@')[0];
-  $('ben').textContent=ad;
+  ad='';$('ben').textContent='';
+  if(u.isAnonymous){let n=takma;try{n=n||localStorage.getItem('nick')}catch(e){}
+    ad=(n||'konuk')+' (misafir)';$('ben').textContent=ad}
+  else{
+    const birak=db.doc('users/'+u.uid).onSnapshot(d=>{
+      if(d.exists&&auth.currentUser===u){ad=d.data().name;$('ben').textContent=ad;birak()}
+    });
+  }
   abonelik=db.collection('messages').orderBy('t','desc').limit(100).onSnapshot(s=>{
     const a=$('akis');a.textContent='';
     s.docs.slice().reverse().forEach(d=>{
@@ -96,7 +120,7 @@ auth.onAuthStateChanged(u=>{
 
 $('f').onsubmit=async e=>{
   e.preventDefault();
-  const text=$('metin').value.trim();if(!text)return;
+  const text=$('metin').value.trim();if(!text||!ad)return;
   $('metin').value='';
   try{await db.collection('messages').add({uid:auth.currentUser.uid,name:ad,text,t:firebase.firestore.FieldValue.serverTimestamp()})}
   catch(e){$('bilgi').textContent='Gönderilemedi: '+e.code;$('metin').value=text}
@@ -174,6 +198,7 @@ async function sestenCik(){
   await db.collection('voice').doc(s.id).delete().catch(()=>{});
 }
 $('sesBtn').onclick=async()=>{
+  if(!ad)return;
   $('sesBtn').disabled=true;
   try{await(ses?sestenCik():sestenKatil())}
   catch(e){await sestenCik();$('bilgi').textContent='Sese bağlanılamadı: '+(e.code||e.message)}
