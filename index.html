@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gece Vardiyası</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f6;--card:#fff;--ink:#152630;--me:#0d6e7a;--line:#cbd9e0}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1b22;--card:#1a2a33;--ink:#e6eff3;--me:#14808d;--line:#2b404b}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{height:100dvh;max-width:720px;margin:0 auto;display:flex;flex-direction:column;padding:12px;gap:8px}
+#giris{max-width:360px;justify-content:center}
+input,button{font:inherit;padding:10px 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+button{background:var(--me);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.ikinci{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.sira{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sira b,#metin{flex:1}
+#akis{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.m{align-self:flex-start;max-width:85%;background:var(--card);padding:8px 13px;border-radius:16px;overflow-wrap:anywhere}
+.m.ben{align-self:flex-end;background:var(--me);color:#fff}
+.m small{display:block;font-size:12px;opacity:.75}
+#hata,#bilgi{font-size:14px;min-height:1em}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:4px 0;max-height:42vh;overflow:auto}
+.panel h2{margin:4px 0 10px;font-size:19px}.panel label{display:block;margin:8px 0 4px;font-size:14px}
+.m .islemler{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.m .islemler button{font-size:12px;padding:5px 9px}
+.kucuk{font-size:12px;opacity:.8}.avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;background:var(--line)}
+input[type=color]{width:48px;height:40px;padding:3px;border-radius:10px}.uyekart{border-top:1px solid var(--line);padding:9px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.uyekart strong{flex:1;min-width:100px}
+button:disabled{opacity:.45;cursor:not-allowed}
+</style>
+</head>
+<body>
+<main id="giris">
+  <h1>Gece Vardiyası</h1>
+  <input id="mail" type="email" placeholder="E-posta" autocomplete="email">
+  <input id="kad" placeholder="Kullanıcı adı (sadece kayıt olurken)" maxlength="20">
+  <input id="sifre" type="password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password">
+  <button id="girisBtn">Giriş yap</button>
+  <button id="kayitBtn" class="ikinci">Kayıt ol</button>
+  <button id="unuttumBtn" class="ikinci">Şifremi unuttum</button>
+  <input id="nick" placeholder="Misafir takma adı" maxlength="20">
+  <button id="misafirBtn" class="ikinci">Misafir olarak gir</button>
+  <div id="hata" role="alert"></div>
+</main>
+<main id="oda" hidden>
+  <div class="sira"><b id="ben"></b><button id="ayarBtn" class="ikinci">⚙ Ayarlar</button><button id="yonetBtn" class="ikinci" hidden>Yönetim</button><button id="sesBtn">Sesli sohbete katıl</button><button id="susturBtn" class="ikinci" hidden>Sustur</button><button id="cikBtn" class="ikinci">Çıkış</button></div>
+  <section id="ayarPanel" class="panel" hidden>
+    <div class="sira"><h2 style="flex:1">Hesap ve görünüm ayarları</h2><button id="ayarKapat" class="ikinci">Kapat</button></div>
+    <div id="profilBilgi" class="kucuk"></div>
+    <label>Profil fotoğrafı (yalnızca kayıtlı hesaplar)</label><input id="fotoDosya" type="file" accept="image/*"><div class="sira"><button id="fotoKaldir" class="ikinci">Fotoğrafı kaldır</button></div>
+    <label for="temaSec">Tema</label><select id="temaSec"><option value="dark">Karanlık</option><option value="light">Aydınlık</option></select>
+    <label>Hazır görünüm</label><select id="renkPreset"><option value="custom">Kendi renklerim</option><option value="gece">Gece vardiyası</option><option value="neon">Neon mor-pembe</option><option value="turkuaz">Turkuaz</option><option value="ates">Turuncu-altın</option><option value="gul">Pembe-mor</option></select>
+    <label>Sohbet rengi</label><div class="sira"><input id="renkBen" type="color" value="#347f78" aria-label="Benim mesaj rengim"><input id="renkDiger" type="color" value="#292b40" aria-label="Diğer mesaj rengi"><button id="renkKaydet">Renkleri kaydet</button><button id="renkSifirla" class="ikinci">Varsayılan</button></div>
+    <div id="ayarDurum" class="kucuk" aria-live="polite"></div>
+  </section>
+  <section id="yonetPanel" class="panel" hidden><div class="sira"><h2 style="flex:1">Yönetim paneli</h2><button id="yonetKapat" class="ikinci">Kapat</button></div><div id="yonetIcerik">Yükleniyor…</div></section>
+  <div id="bilgi" aria-live="polite"></div>
+  <div id="akis"></div>
+  <form id="f" class="sira"><input id="metin" maxlength="500" placeholder="Mesaj yaz" autocomplete="off"><button>Gönder</button></form>
+  <div id="sesler" hidden></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// Firebase ayarları
+const AYAR = {
+  apiKey: "AIzaSyCzHRfwLi8y9y6JygZU4SY0ZRsrnKKJT5M",
+  authDomain: "cizirti.firebaseapp.com",
+  projectId: "cizirti",
+  appId: "1:844475309914:web:293eab62b1a6cccc01dd63"
+};
+
+const $=id=>document.getElementById(id);
+firebase.initializeApp(AYAR);
+const auth=firebase.auth(), db=firebase.firestore();
+let ad='', abonelik=null, takma='';
+
+// Giriş
+const mail=()=>$('mail').value.trim();
+const HATALAR={nick:'Takma ad 2-20 karakter olmalı: harf, rakam, boşluk veya _',ad:'Kullanıcı adı 3-20 karakter olmalı: harf (Türkçe karakter yok), rakam veya _','auth/email-already-in-use':'Bu e-posta zaten kayıtlı.','auth/invalid-email':'Geçerli bir e-posta yaz.','auth/missing-email':'E-postanı yaz.','alinmis':'Bu kullanıcı adı alınmış.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/invalid-credential':'E-posta veya şifre yanlış.'};
+async function dene(is){
+  $('hata').textContent='';
+  try{await is()}catch(e){$('hata').textContent=HATALAR[e.code]||'Olmadı: '+e.code}
+}
+$('girisBtn').onclick=()=>dene(()=>auth.signInWithEmailAndPassword(mail(),$('sifre').value));
+$('kayitBtn').onclick=()=>dene(async()=>{
+  const k=$('kad').value.trim().toLowerCase();
+  if(!/^[a-z0-9_]{3,20}$/.test(k)) throw {code:'ad'};
+  const {user}=await auth.createUserWithEmailAndPassword(mail(),$('sifre').value);
+  const paket=db.batch();
+  paket.set(db.doc('usernames/'+k),{uid:user.uid});
+  paket.set(db.doc('users/'+user.uid),{name:k});
+  try{await paket.commit()}
+  catch(e){await user.delete();throw {code:e.code==='permission-denied'?'alinmis':e.code}}
+});
+$('unuttumBtn').onclick=()=>dene(async()=>{
+  if(!mail()) throw {code:'auth/missing-email'};
+  await auth.sendPasswordResetEmail(mail());
+  $('hata').textContent='Kayıtlıysa sıfırlama bağlantısı e-postana gönderildi.';
+});
+$('misafirBtn').onclick=()=>dene(async()=>{
+  const n=$('nick').value.trim();
+  if(!/^[A-Za-z0-9_çğıöşüÇĞİÖŞÜ ]{2,20}$/.test(n)) throw {code:'nick'};
+  takma=n;try{localStorage.setItem('nick',n)}catch(e){}
+  await auth.signInAnonymously();
+});
+$('cikBtn').onclick=async()=>{await sestenCik();auth.signOut()};
+
+let rol='member', engelBilgi=null, kullaniciCache={}, profilFoto='';
+const ADMIN_UID='u6ApIFC9iYSBneeyAgW5DuKnWsL2';
+const staff=()=>rol==='admin'||rol==='moderator';
+const damga=()=>firebase.firestore.FieldValue.serverTimestamp();
+function temaUygula(t){document.documentElement.style.colorScheme=t;document.documentElement.style.setProperty('--bg',t==='dark'?'#171827':'#f1f2f8');document.documentElement.style.setProperty('--card',t==='dark'?'#252638':'#ffffff');document.documentElement.style.setProperty('--ink',t==='dark'?'#f5f2fb':'#202033');document.documentElement.style.setProperty('--line',t==='dark'?'#3b3d55':'#d7d8e4');$('temaSec').value=t;}
+function renkUygula(a,b){document.documentElement.style.setProperty('--me',a);document.documentElement.style.setProperty('--other',b);$('renkBen').value=a;$('renkDiger').value=b;document.querySelectorAll('.m:not(.ben)').forEach(x=>x.style.background=b)}
+function ayarOku(){let t='dark',a='#347f78',b='#292b40';try{t=localStorage.getItem('gv_tema')||t;a=localStorage.getItem('gv_me')||a;b=localStorage.getItem('gv_other')||b}catch(e){}temaUygula(t);renkUygula(a,b)}
+ayarOku();
+$('ayarBtn').onclick=()=>{$('ayarPanel').hidden=!$('ayarPanel').hidden;$('yonetPanel').hidden=true};
+$('ayarKapat').onclick=()=>$('ayarPanel').hidden=true;
+$('temaSec').onchange=()=>{temaUygula($('temaSec').value);try{localStorage.setItem('gv_tema',$('temaSec').value)}catch(e){}};
+$('renkPreset').onchange=()=>{const p=$('renkPreset').value,sets={gece:['#347f78','#292b40'],neon:['#a855f7','#3b174f'],turkuaz:['#0f9d91','#163b43'],ates:['#f97316','#51351e'],gul:['#ec4899','#392044']};if(sets[p]){renkUygula(...sets[p]);$('ayarDurum').textContent='Hazır görünüm seçildi. Kaydetmek için Renkleri kaydet düğmesine bas.'}};
+$('renkKaydet').onclick=()=>{const a=$('renkBen').value,b=$('renkDiger').value;renkUygula(a,b);try{localStorage.setItem('gv_me',a);localStorage.setItem('gv_other',b)}catch(e){}$('ayarDurum').textContent='Görünüm kaydedildi.'};
+$('renkSifirla').onclick=()=>{try{localStorage.removeItem('gv_me');localStorage.removeItem('gv_other')}catch(e){}renkUygula('#347f78','#292b40');$('ayarDurum').textContent='Varsayılan renkler uygulandı.'};
+$('fotoDosya').onchange=async()=>{const f=$('fotoDosya').files[0],u=auth.currentUser;if(!f||!u)return;if(u.isAnonymous){$('ayarDurum').textContent='Misafirler profil fotoğrafı ekleyemez.';return}if(!f.type.startsWith('image/'))return;try{const data=await new Promise((ok,no)=>{const im=new Image(),r=new FileReader();r.onload=()=>im.src=r.result;r.onerror=no;im.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,320/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.78))};im.onerror=no;r.readAsDataURL(f)});await db.doc('users/'+u.uid).update({photo:data,photoUpdatedAt:damga()});$('ayarDurum').textContent='Profil fotoğrafı güncellendi.'}catch(e){$('ayarDurum').textContent='Fotoğraf kaydedilemedi: '+e.code}};
+$('fotoKaldir').onclick=async()=>{const u=auth.currentUser;if(!u||u.isAnonymous){$('ayarDurum').textContent='Misafir hesaplarında fotoğraf kullanılamaz.';return}try{await db.doc('users/'+u.uid).update({photo:firebase.firestore.FieldValue.delete(),photoUpdatedAt:damga()});$('ayarDurum').textContent='Profil fotoğrafı kaldırıldı.'}catch(e){$('ayarDurum').textContent='İşlem başarısız: '+e.code}};
+$('yonetBtn').onclick=async()=>{$('yonetPanel').hidden=!$('yonetPanel').hidden;$('ayarPanel').hidden=true;if(!$('yonetPanel').hidden)await yonetimiYukle()};
+$('yonetKapat').onclick=()=>$('yonetPanel').hidden=true;
+async function banla(uid,kind){if(!staff())return;const sec=prompt('Ban süresi: 1 = 1 saat, 2 = 1 gün, 3 = 7 gün, 4 = 30 gün, 5 = kalıcı');if(!['1','2','3','4','5'].includes(sec))return;const saat={'1':1,'2':24,'3':168,'4':720};const data={updatedAt:damga(),updatedBy:auth.currentUser.uid,reason:kind==='ban'?'Yönetici işlemi':'Susturma'};if(kind==='ban'){data.permanent=sec==='5';data.banUntil=sec==='5'?null:firebase.firestore.Timestamp.fromDate(new Date(Date.now()+saat[sec]*3600000))}else{data.mutedUntil=firebase.firestore.Timestamp.fromDate(new Date(Date.now()+saat[sec]*3600000))}try{await db.doc('moderation/'+uid).set(data,{merge:true});$('yonetIcerik').insertAdjacentHTML('afterbegin','<p>İşlem kaydedildi.</p>');}catch(e){alert('İşlem başarısız: '+e.code)}}
+async function rolDegistir(uid,role){if(rol!=='admin')return;try{await db.doc('users/'+uid).update({role});await yonetimiYukle()}catch(e){alert('Rol değiştirilemedi: '+e.code)}}
+async function yonetimiYukle(){if(!staff())return;const root=$('yonetIcerik');root.textContent='Yükleniyor…';try{const [us,rs]=await Promise.all([db.collection('users').limit(100).get(),db.collection('reports').where('status','==','open').limit(50).get()]);root.textContent='';const h=document.createElement('h3');h.textContent='Kullanıcılar';root.append(h);us.forEach(d=>{const x=d.data(),line=document.createElement('div');line.className='uyekart';const n=document.createElement('strong');n.textContent=(x.name||d.id)+' · '+(x.role||'member');line.append(n);if(rol==='admin'&&d.id!==ADMIN_UID){const sel=document.createElement('select');['member','moderator'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v==='member'?'Üye':'Moderatör';sel.append(o)});sel.value=x.role||'member';sel.onchange=()=>rolDegistir(d.id,sel.value);line.append(sel)}if(rol==='admin'||(rol==='moderator'&&(x.role||'member')==='member')){const ban=document.createElement('button');ban.textContent='Banla';ban.onclick=()=>banla(d.id,'ban');const mute=document.createElement('button');mute.textContent='Sustur';mute.className='ikinci';mute.onclick=()=>banla(d.id,'mute');const unban=document.createElement('button');unban.textContent='Cezayı kaldır';unban.className='ikinci';unban.onclick=async()=>{try{await db.doc('moderation/'+d.id).delete();alert('Kullanıcı cezası kaldırıldı.')}catch(e){alert(e.code)}};line.append(ban,mute,unban)}root.append(line)});const rh=document.createElement('h3');rh.textContent='Açık şikâyetler';root.append(rh);if(rs.empty){const z=document.createElement('p');z.textContent='Bekleyen şikâyet yok.';root.append(z)}rs.forEach(d=>{const x=d.data(),line=document.createElement('div');line.className='uyekart';const t=document.createElement('span');t.textContent=(x.reason||'Sebep belirtilmemiş')+' · mesaj: '+x.messageId;const done=document.createElement('button');done.textContent='İncelendi';done.onclick=async()=>{await d.ref.update({status:'reviewed',reviewedBy:auth.currentUser.uid,reviewedAt:damga()});await yonetimiYukle()};line.append(t,done);root.append(line)})}catch(e){root.textContent='Panel açılamadı: '+e.code}}
+
+async function mesajSil(id){try{await db.doc('messages/'+id).delete()}catch(e){$('bilgi').textContent='Mesaj silinemedi: '+e.code}}
+async function mesajSikayet(id){const reason=prompt('Şikâyet nedenini yaz:');if(!reason||!reason.trim())return;try{await db.collection('reports').add({reporterUid:auth.currentUser.uid,messageId:id,reason:reason.trim().slice(0,300),status:'open',createdAt:damga()});$('bilgi').textContent='Şikâyetin iletildi.'}catch(e){$('bilgi').textContent='Şikâyet gönderilemedi: '+e.code}}
+
+// Giriş ve yetki kontrolü
+ auth.onAuthStateChanged(async u=>{
+  $('giris').hidden=!!u;$('oda').hidden=!u;
+  if(abonelik){abonelik();abonelik=null}
+  $('akis').textContent='';$('sifre').value='';
+  if(!u){rol='member';$('yonetBtn').hidden=true;return}
+  ad='';rol=u.uid===ADMIN_UID?'admin':'member';$('ben').textContent='';
+  try{
+    const md=await db.doc('moderation/'+u.uid).get();
+    const m=md.exists?md.data():{};
+    const now=Date.now();
+    const banAktif=m.permanent===true||(m.banUntil&&m.banUntil.toMillis&&m.banUntil.toMillis()>now);
+    if(banAktif){alert('Hesabın yasaklandı.');await auth.signOut();return}
+    engelBilgi=m.mutedUntil&&m.mutedUntil.toMillis&&m.mutedUntil.toMillis()>now?m.mutedUntil:null;
+  }catch(e){console.warn('Moderasyon kontrolü:',e.code)}
+  if(u.isAnonymous){profilFoto='';let n=takma;try{n=n||localStorage.getItem('nick')}catch(e){}ad=(n||'konuk')+' (misafir)';$('ben').textContent=ad;$('profilBilgi').textContent='Misafir hesap: profil fotoğrafı eklenemez.'}
+  else{
+    try{const d=await db.doc('users/'+u.uid).get();if(d.exists){ad=d.data().name||'üye';profilFoto=d.data().photo||'';if(u.uid!==ADMIN_UID)rol=d.data().role||'member';$('profilBilgi').textContent='Hesap: '+ad+' · Rol: '+rol;}}
+    catch(e){$('bilgi').textContent='Profil alınamadı: '+e.code}
+    $('ben').textContent=ad;
+  }
+  $('yonetBtn').hidden=!staff();$('fotoDosya').disabled=u.isAnonymous;$('fotoKaldir').disabled=u.isAnonymous;
+  if(engelBilgi)$('bilgi').textContent='Susturuldun. Ceza bitişi: '+engelBilgi.toDate().toLocaleString('tr-TR');
+  try{const all=await db.collection('users').get();all.forEach(d=>kullaniciCache[d.id]=d.data().role||'member')}catch(e){}
+  abonelik=db.collection('messages').orderBy('t','desc').limit(100).onSnapshot(s=>{
+    const a=$('akis');a.textContent='';
+    s.docs.slice().reverse().forEach(d=>{
+      const m=d.data(),k=document.createElement('div'),b=document.createElement('small');
+      k.className='m'+(m.uid===u.uid?' ben':'');
+      if(m.photo){const img=document.createElement('img');img.className='avatar';img.src=m.photo;img.alt='';k.append(img)}b.textContent=m.name+(m.uid===ADMIN_UID?' · Admin':'');k.append(b,document.createTextNode(m.text||''));
+      const actions=document.createElement('div');actions.className='islemler';
+      if(m.uid===u.uid||rol==='admin'||(rol==='moderator'&&m.uid!==ADMIN_UID&&kullaniciCache[m.uid]!=='moderator')){const del=document.createElement('button');del.className='ikinci';del.textContent='Sil';del.onclick=()=>mesajSil(d.id);actions.append(del)}
+      if(m.uid!==u.uid){const rep=document.createElement('button');rep.className='ikinci';rep.textContent='Şikâyet et';rep.onclick=()=>mesajSikayet(d.id);actions.append(rep)}
+      if(actions.childNodes.length)k.append(actions);a.append(k);
+    });
+    a.scrollTop=a.scrollHeight;
+  },e=>$('bilgi').textContent='Mesajlar alınamadı: '+e.code);
+});
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const text=$('metin').value.trim();if(!text||!ad)return;if(engelBilgi&&engelBilgi.toMillis()>Date.now()){$('bilgi').textContent='Susturulmuş durumdasın; mesaj gönderemezsin.';return}
+  $('metin').value='';
+  try{await db.collection('messages').add({uid:auth.currentUser.uid,name:ad,text,photo:profilFoto||null,t:firebase.firestore.FieldValue.serverTimestamp()})}
+  catch(e){$('bilgi').textContent='Gönderilemedi: '+e.code;$('metin').value=text}
+};
+
+// Sesli sohbet (WebRTC, herkes herkese bağlanır)
+let ses=null; // {id, mikrofon, baglar, iptal, nabiz}
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+
+function bag(s,id,uid){
+  if(s.baglar[id])s.baglar[id].pc.close();
+  const pc=new RTCPeerConnection(ICE), oynat=new Audio();
+  oynat.autoplay=true;$('sesler').append(oynat);
+  s.mikrofon.getTracks().forEach(t=>pc.addTrack(t,s.mikrofon));
+  pc.ontrack=e=>{oynat.srcObject=e.streams[0];oynat.play().catch(()=>{})};
+  return s.baglar[id]={pc,oynat,uid};
+}
+function kopar(s,id){const b=s.baglar[id];if(b){b.pc.close();b.oynat.remove();delete s.baglar[id]}}
+const adaylar=pc=>new Promise(bitti=>{
+  if(pc.iceGatheringState==='complete')return bitti();
+  pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState==='complete'&&bitti());
+  setTimeout(bitti,3000);
+});
+async function yolla(s,id,uid,pc){
+  await adaylar(pc);
+  if(ses!==s)return;
+  await db.collection('signals').add({to:id,toUid:uid,from:s.id,fromUid:auth.currentUser.uid,type:pc.localDescription.type,sdp:pc.localDescription.sdp});
+}
+
+async function sestenKatil(){
+  if(engelBilgi&&engelBilgi.toMillis()>Date.now()){$('bilgi').textContent='Susturulduğun için sesli sohbete katılamazsın.';return}
+  let mikrofon;
+  try{mikrofon=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch(e){$('bilgi').textContent='Mikrofona erişilemedi. Tarayıcı iznini kontrol et.';return}
+  const s=ses={id:db.collection('voice').doc().id,mikrofon,baglar:{},iptal:[]};
+  const uid=auth.currentUser.uid, oda=db.collection('voice'), damga=()=>firebase.firestore.FieldValue.serverTimestamp();
+  $('sesBtn').textContent='Sesten ayrıl';$('susturBtn').hidden=false;$('susturBtn').textContent='Sustur';
+  const canli=d=>!d.data().ts||Date.now()-d.data().ts.toMillis()<70000;
+
+  s.iptal.push(db.collection('signals').where('toUid','==',uid).where('to','==',s.id).onSnapshot(q=>{
+    q.docChanges().filter(c=>c.type==='added').forEach(async c=>{
+      const m=c.doc.data();c.doc.ref.delete();
+      if(m.type==='offer'){
+        const {pc}=bag(s,m.from,m.fromUid);
+        await pc.setRemoteDescription({type:'offer',sdp:m.sdp});
+        await pc.setLocalDescription(await pc.createAnswer());
+        await yolla(s,m.from,m.fromUid,pc);
+      }else if(s.baglar[m.from]){
+        await s.baglar[m.from].pc.setRemoteDescription({type:'answer',sdp:m.sdp});
+      }
+    });
+  }));
+
+  // Odadakilere yeni gelen teklif gönderir
+  const mevcut=(await oda.get()).docs.filter(canli);
+  await oda.doc(s.id).set({uid,name:ad,ts:damga()});
+  if(ses!==s)return oda.doc(s.id).delete();
+  for(const d of mevcut){
+    const {pc}=bag(s,d.id,d.data().uid);
+    await pc.setLocalDescription(await pc.createOffer());
+    await yolla(s,d.id,d.data().uid,pc);
+  }
+  s.iptal.push(oda.onSnapshot(q=>{
+    $('bilgi').textContent='Seste: '+q.docs.filter(canli).map(d=>d.data().name).join(', ');
+    q.docChanges().forEach(c=>{if(c.type==='removed')kopar(s,c.doc.id)});
+  }));
+  s.nabiz=setInterval(()=>oda.doc(s.id).update({ts:damga()}),25000);
+}
+
+async function sestenCik(){
+  const s=ses;if(!s)return;ses=null;
+  clearInterval(s.nabiz);s.iptal.forEach(f=>f());
+  Object.keys(s.baglar).forEach(id=>kopar(s,id));
+  s.mikrofon.getTracks().forEach(t=>t.stop());
+  $('sesBtn').textContent='Sesli sohbete katıl';$('susturBtn').hidden=true;$('bilgi').textContent='';
+  await db.collection('voice').doc(s.id).delete().catch(()=>{});
+}
+$('sesBtn').onclick=async()=>{
+  if(!ad)return;
+  $('sesBtn').disabled=true;
+  try{await(ses?sestenCik():sestenKatil())}
+  catch(e){await sestenCik();$('bilgi').textContent='Sese bağlanılamadı: '+(e.code||e.message)}
+  $('sesBtn').disabled=false;
+};
+$('susturBtn').onclick=()=>{
+  const t=ses.mikrofon.getAudioTracks()[0];t.enabled=!t.enabled;
+  $('susturBtn').textContent=t.enabled?'Sustur':'Sesi aç';
+};
+addEventListener('pagehide',()=>{sestenCik()});
+</script>
+</body>
+</html>
