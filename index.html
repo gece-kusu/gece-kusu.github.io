@@ -1950,6 +1950,23 @@ body:has(.modalback:not(.hidden)) .gv-tab{display:none}
 .gv-radio-mini button{width:28px!important;height:28px;min-height:0;padding:0!important;border-radius:50%!important;background:#0004!important;box-shadow:none!important;font-size:12px!important;color:#fff!important}
 .gv-radio-mini.hidden{display:none}
 
+
+/* ===== Profil kartı: durum, hakkımda, kapak, ilgi alanları ===== */
+.pf-covers{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.pf-cover{width:44px;height:34px;padding:0!important;border-radius:10px!important;border:2px solid var(--line)!important;font-size:13px}
+.pf-cover.active{outline:3px solid var(--accent);outline-offset:2px}
+.pf-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pf-chip{padding:6px 10px!important;border-radius:99px!important;font-size:12px!important;font-weight:600!important}
+.pf-chip.active{background:color-mix(in srgb,var(--accent) 24%,var(--panel2))!important;border-color:var(--accent)!important}
+#pfCard{padding-top:6px;border-top:1px solid var(--line)}
+#pfCard textarea{resize:vertical;min-height:70px}
+.pf-status{display:inline-block;margin-top:9px;padding:5px 12px;border-radius:99px;font-size:12px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);max-width:90%;overflow-wrap:anywhere}
+#uqAboutCard{margin:12px 14px;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+#uqAboutCard .pf-bio{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:0}
+#uqAboutCard .pf-empty{color:var(--muted);font-size:13px;margin:0}
+#uqAboutCard .pf-since{margin-top:10px;font-size:12px;color:var(--muted)}
+#uqAboutCard .pf-chips{margin-top:12px}
+#uqAboutCard .pf-tag{font-size:12px;padding:5px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
 </style>
 
 <style id="dmDrawerStyle">
@@ -2269,6 +2286,16 @@ body.light .dmv-menu{background:#fff}
   </div>
   <label>Yaşın <input id="profileAgeInput" type="number" inputmode="numeric" min="13" max="99" placeholder="Yaşını gir (13-99)"></label>
   <button type="button" class="secondary" id="saveProfileAge">Yaşı kaydet</button>
+  <div id="pfCard" class="settinggrid">
+   <b>✨ Profil kartım</b>
+   <div class="small">Diğer üyeler profilini açınca bunları görür.</div>
+   <div class="row"><select id="pfStatusEmoji" style="flex:0 0 76px" aria-label="Durum emojisi"></select><input id="pfStatusText" maxlength="40" placeholder="Durumun (ör. Okey arıyorum)"></div>
+   <label>Hakkımda <textarea id="pfBio" rows="3" maxlength="160" placeholder="Kendinden kısaca bahset…"></textarea></label>
+   <div class="small" id="pfBioCount">0 / 160</div>
+   <div><span class="small">Profil kapağı</span><div class="pf-covers" id="pfCoverPick"></div></div>
+   <div><span class="small">İlgi alanların (en fazla 5)</span><div class="pf-chips" id="pfInterestPick"></div></div>
+   <button type="button" id="pfSave">Profil kartını kaydet</button>
+  </div>
   <div id="photoDropzone" class="photo-dropzone" role="button" tabindex="0" aria-label="Fotoğraf seç veya sürükle">
    <div class="photo-dropzone-title">📷 Fotoğraf seçmek için tıkla veya buraya sürükle bırak</div>
    <div class="small">PNG, JPG veya WEBP · Otomatik kareye kırpılıp optimize edilir</div>
@@ -5225,7 +5252,7 @@ async function openUserQuickModal(targetUid,targetName){
   $('uqAvatar').textContent='👤';
   $('uqRole').textContent='Profil yükleniyor';
   $('uqOnline').innerHTML='<i></i> Bilgiler getiriliyor';
-  $('uqStats').innerHTML='<span>🏆 Seviye</span><span>🪙 Coin</span>';
+  $('uqStats').innerHTML='<span>🏆 Seviye</span><span>🪙 Coin</span>';gvPfReset();
   $('uqSub').textContent='';
   say('uqMsg','');
   const box=$('uqActions');
@@ -5420,7 +5447,7 @@ async function openUserQuickModal(targetUid,targetName){
     const photo=profileData.photo||'';
     $('uqAvatar').innerHTML=photo?`<img src="${esc(photo)}" alt="">`:'👤';
     const roleLabel=targetUid===ADMIN_UID?'Kurucu':profileData.role==='admin'?'Admin':profileData.role==='moderator'?'Moderatör':guest&&targetUid===currentUser.uid?'Misafir':'Topluluk Üyesi';
-    $('uqRole').textContent=roleLabel;
+    $('uqRole').textContent=roleLabel;gvPfApply(profileData,targetUid,isSelf);
     $('uqOnline').innerHTML='<i></i> Profil';
     const age=Number(profileData.age)||0;
     $('uqAge').textContent=(age>=13&&age<=99?`🎂 ${age} yaşında`:'🎂 Yaş belirtilmemiş')+((gvIsStaff()&&gvIdMap.get(targetUid))?` · 🆔 ${gvIdMap.get(targetUid)}`:'');
@@ -7713,7 +7740,7 @@ function openSettingsTab(tabId){
   $('settingsModal').classList.remove('hidden');
   applyAppearance();
   if($('settingsName'))$('settingsName').textContent=currentName||'Profil';
-  if($('profileAgeInput'))$('profileAgeInput').value=Number(profile?.age)||'';
+  gvFillProfileForm();
   const curImg=$('topAvatar')?.querySelector('img')?.getAttribute('src')||'';
   setAvatar($('settingsAvatar'),curImg||pendingPhotoDataUrl||'',currentName);
   if(guest){
@@ -8514,6 +8541,118 @@ $('dailyMissionsModal')?.addEventListener('click',e=>{if(e.target===$('dailyMiss
  function guess(){mgSecret=1+Math.floor(Math.random()*50);mgTries=0;board(`<div style="text-align:center;padding:8px"><div style="font-size:36px">🔢</div><h3>Sayıyı Bul</h3><p class="small">1 ile 50 arasında bir sayı tuttum. Bakalım kaç denemede bulacaksın?</p><div class="row"><input id="mgGuessInput" type="number" min="1" max="50" placeholder="Tahminin"><button id="mgGuessBtn">Tahmin et</button></div><div id="mgGuessHint" class="badge" style="display:inline-block;margin-top:12px">İlk tahminini bekliyorum…</div><div class="mg-actions"><button class="secondary" id="mgGuessAgain">Yeniden başlat</button></div></div>`);const submit=()=>{const n=Number($g('mgGuessInput').value);if(!Number.isInteger(n)||n<1||n>50){$g('mgGuessHint').textContent='1–50 arasında bir sayı gir.';return}mgTries++;if(n===mgSecret){$g('mgGuessHint').textContent=`🎉 Bildin! ${mgTries} denemede buldun.`;msg('Yeni oyun için Yeniden başlat düğmesine bas.')}else $g('mgGuessHint').textContent=n<mgSecret?'Daha büyük bir sayı!':'Daha küçük bir sayı!';$g('mgGuessInput').value='';$g('mgGuessInput').focus()};$g('mgGuessBtn').onclick=submit;$g('mgGuessInput').onkeydown=e=>{if(e.key==='Enter')submit()};$g('mgGuessAgain').onclick=guess}
 })();
 
+
+/* ===== Profil kartı: durum, hakkımda, kapak, ilgi alanları ===== */
+const gvPfCovers={aurora:['#8267e8','#43b9a7','Aurora'],sunset:['#ec4899','#f59e0b','Gün Batımı'],ocean:['#2563eb','#22d3ee','Okyanus'],forest:['#059669','#a3e635','Orman'],rose:['#e11d48','#f472b6','Gül'],night:['#4338ca','#0f172a','Gece']};
+const gvPfInterests=['🎲 Okey','♟️ Satranç','🎵 Müzik','📻 Radyo','🎮 Oyun','🎬 Film/Dizi','⚽ Spor','📚 Kitap','🌙 Gece sohbeti','🍳 Yemek','💻 Teknoloji','✈️ Seyahat'];
+const gvPfEmojis=['💬','😴','🎧','🎮','🎲','♟️','🍵','🌙'];
+let gvPfDraft={cover:'',interests:[]};
+
+function gvPfClean(s,n){return String(s||'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/\n{3,}/g,'\n\n').trim().slice(0,n)}
+function gvPfAgo(ms){const m=Math.floor((Date.now()-ms)/60000);if(m<1)return 'az önce';if(m<60)return m+' dk önce';const h=Math.floor(m/60);if(h<24)return h+' saat önce';const d=Math.floor(h/24);return d<30?d+' gün önce':'uzun zaman önce'}
+
+function gvPfBuildPickers(){
+  const em=$('pfStatusEmoji');
+  if(em&&!em.options.length)em.innerHTML=gvPfEmojis.map(e=>`<option value="${e}">${e}</option>`).join('');
+  const cp=$('pfCoverPick');
+  if(cp&&!cp.children.length){
+    cp.innerHTML=`<button type="button" class="secondary pf-cover" data-cover="" title="Varsayılan">✕</button>`+Object.entries(gvPfCovers).map(([k,v])=>`<button type="button" class="secondary pf-cover" data-cover="${k}" title="${esc(v[2])}" style="background:linear-gradient(135deg,${v[0]},${v[1]})"></button>`).join('');
+    cp.onclick=e=>{const b=e.target.closest('.pf-cover');if(!b)return;gvPfDraft.cover=b.dataset.cover;gvPfPaintPickers()};
+  }
+  const ip=$('pfInterestPick');
+  if(ip&&!ip.children.length){
+    ip.innerHTML=gvPfInterests.map(t=>`<button type="button" class="secondary pf-chip" data-i="${esc(t)}">${esc(t)}</button>`).join('');
+    ip.onclick=e=>{
+      const b=e.target.closest('.pf-chip');if(!b)return;
+      const t=b.dataset.i,at=gvPfDraft.interests.indexOf(t);
+      if(at>=0)gvPfDraft.interests.splice(at,1);
+      else if(gvPfDraft.interests.length>=5){say('profileMsg','En fazla 5 ilgi alanı seçebilirsin.');return}
+      else gvPfDraft.interests.push(t);
+      gvPfPaintPickers();
+    };
+  }
+  const bio=$('pfBio');
+  if(bio&&!bio.dataset.bound){bio.dataset.bound='1';bio.addEventListener('input',()=>{$('pfBioCount').textContent=bio.value.length+' / 160'})}
+}
+function gvPfPaintPickers(){
+  document.querySelectorAll('#pfCoverPick .pf-cover').forEach(b=>b.classList.toggle('active',b.dataset.cover===gvPfDraft.cover));
+  document.querySelectorAll('#pfInterestPick .pf-chip').forEach(b=>b.classList.toggle('active',gvPfDraft.interests.includes(b.dataset.i)));
+}
+async function gvFillProfileForm(){
+  gvPfBuildPickers();
+  const card=$('pfCard');
+  if(card)card.classList.toggle('hidden',!currentUser||guest);
+  if(!currentUser||guest)return;
+  let d={};
+  try{d=(await db.collection('users').doc(currentUser.uid).get()).data()||{}}catch(e){console.warn('Profil okunamadı',e)}
+  if($('profileAgeInput'))$('profileAgeInput').value=Number(d.age)||'';
+  $('pfStatusEmoji').value=gvPfEmojis.includes(d.status?.emoji)?d.status.emoji:'💬';
+  $('pfStatusText').value=String(d.status?.text||'').slice(0,40);
+  $('pfBio').value=String(d.bio||'').slice(0,160);
+  $('pfBioCount').textContent=$('pfBio').value.length+' / 160';
+  gvPfDraft={cover:gvPfCovers[d.cover]?d.cover:'',interests:(Array.isArray(d.interests)?d.interests:[]).filter(i=>gvPfInterests.includes(i)).slice(0,5)};
+  gvPfPaintPickers();
+}
+$('pfSave')?.addEventListener('click',async()=>{
+  if(!currentUser||guest){say('profileMsg','Profil kartı için kayıtlı hesapla giriş yapmalısın.');return}
+  const bio=gvPfClean($('pfBio').value,160),stText=gvPfClean($('pfStatusText').value,40).replace(/\s*\n\s*/g,' ');
+  const emoji=gvPfEmojis.includes($('pfStatusEmoji').value)?$('pfStatusEmoji').value:'💬';
+  if(gvHasBadWord(bio)||gvHasBadWord(stText)){say('profileMsg','Metinde uygun olmayan ifadeler var, lütfen düzenle.');return}
+  const cover=gvPfCovers[gvPfDraft.cover]?gvPfDraft.cover:'';
+  const interests=gvPfDraft.interests.filter(i=>gvPfInterests.includes(i)).slice(0,5);
+  const btn=$('pfSave');btn.disabled=true;
+  try{
+    await db.collection('users').doc(currentUser.uid).update({bio,status:stText?{emoji,text:stText}:null,cover,interests});
+    say('profileMsg','Profil kartın kaydedildi ✨');
+  }catch(e){say('profileMsg','Profil kartı kaydedilemedi: '+friendly(e))}
+  btn.disabled=false;
+});
+
+function gvPfReset(){
+  document.getElementById('uqAboutCard')?.remove();
+  document.getElementById('uqStatusLine')?.remove();
+  const h=document.querySelector('#userQuickModal .gv-profile-hero');if(h)h.style.background='';
+}
+function gvPfApply(d,targetUid,isSelf){
+  gvPfReset();
+  d=d||{};
+  // kapak
+  const hero=document.querySelector('#userQuickModal .gv-profile-hero'),cv=gvPfCovers[d.cover];
+  if(hero&&cv)hero.style.background=`linear-gradient(160deg,${cv[0]}77 0%,${cv[1]}33 58%,var(--panel) 100%),var(--panel)`;
+  // durum
+  const stText=gvPfClean(d.status?.text,40);
+  if(stText){
+    const em=gvPfEmojis.includes(d.status?.emoji)?d.status.emoji:'💬';
+    $('uqRole')?.insertAdjacentHTML('afterend',`<div id="uqStatusLine" class="pf-status">${em} ${esc(stText)}</div>`);
+  }
+  // hakkında kartı
+  const bio=gvPfClean(d.bio,160);
+  const interests=(Array.isArray(d.interests)?d.interests:[]).filter(i=>gvPfInterests.includes(i)).slice(0,5);
+  const since=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString('tr-TR',{month:'long',year:'numeric'}):'';
+  if(bio||interests.length||since||isSelf){
+    const sec=document.createElement('section');sec.id='uqAboutCard';
+    sec.innerHTML=`<div class="gv-prog-head"><b>👤 Hakkında</b></div>`+
+      `<div style="margin-top:8px">${bio?`<p class="pf-bio">${esc(bio)}</p>`:`<p class="pf-empty">${isSelf?'Henüz hakkında bir şey yazmadın.':'Henüz bir şey yazılmamış.'}</p>`}</div>`+
+      (interests.length?`<div class="pf-chips">${interests.map(t=>`<span class="pf-tag">${esc(t)}</span>`).join('')}</div>`:'')+
+      (since?`<div class="pf-since">🗓️ ${esc(since)} tarihinden beri aramızda</div>`:'');
+    $('uqSub')?.insertAdjacentElement('afterend',sec);
+  }
+  // kendi profilinde düzenle butonu
+  if(isSelf&&!guest){
+    const eb=document.createElement('button');eb.type='button';eb.className='secondary';eb.textContent='✏️ Profili Düzenle';
+    eb.onclick=()=>{$('userQuickModal').classList.add('hidden');openSettingsTab('profileTab')};
+    $('uqActions')?.appendChild(eb);
+  }
+  // çevrimiçi / son görülme
+  (async()=>{
+    await null;
+    let on=!!isSelf,last=0;
+    if(!isSelf){try{const p=await db.collection('presence').doc(targetUid).get();if(p.exists){last=Number(p.data().lastSeen)||0;on=last>Date.now()-45000}}catch(e){}}
+    if(!quickTarget||quickTarget.uid!==targetUid)return;
+    const el=$('uqOnline');if(!el)return;
+    el.innerHTML=`<i style="background:${on?'#20bd83':'#7b7f95'}"></i> ${on?'Çevrimiçi':'Çevrimdışı'}${(!on&&last)?' · son görülme '+esc(gvPfAgo(last)):''}`;
+  })();
+}
 </script>
 
 <script>
